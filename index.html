@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:,">
+<title>夜间世界钟</title>
+<style>
+[hidden]{display:none!important}
+.row{display:flex;align-items:center;gap:var(--gap,8px)}
+.fill{flex:1 1 0;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:var(--gap,12px)}
+.cell{display:grid;gap:var(--gap,2px)}
+.nowrap{white-space:nowrap}
+.icon{display:inline-block;width:1.2em;height:1.2em;flex:none}
+:root{color-scheme:dark;--ink:#b2c2d4;--soft:#899caf;--line:#222d38;--ice:#85b4cf;--gold:#c59960;--panel:#10161c;--fade:200ms}
+*{box-sizing:border-box}
+body{margin:0;background:black;color:var(--ink);font:16px/1.5 "Microsoft YaHei","PingFang SC",sans-serif}
+#standby{display:grid;justify-items:center;align-content:center;min-height:100vh;min-height:100dvh;padding: max(72px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-left),env(safe-area-inset-right)) max(72px,env(safe-area-inset-bottom));cursor:none}
+#standby.awake{cursor:auto}
+#face{width:min(100%,880px,108vh);text-align:center;display:grid;justify-items:center;gap:clamp(24px,5vh,64px)}
+#mainTime{display:block;width:84%;height:auto;overflow:visible}
+#date{justify-content:center;--gap:1em;font-size:clamp(16px,2.6vmin,26px);letter-spacing:.14em;color:var(--soft)}
+#date i{width:4px;height:4px;border-radius:50%;background:var(--gold)}
+#world{width:100%;--gap:0;margin-top:clamp(12px,3vh,40px)}
+.city{--gap:8px;position:relative;justify-items:center}
+.city+.city:before{content:"";position:absolute;top:10%;left:0;height:68%;width:1px;background:var(--line)}
+.city header{font-size:clamp(15px,2vmin,20px);letter-spacing:.08em;color:var(--soft);--gap:8px}
+.icon{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+.sun{color:var(--gold)}.moon{color:var(--ice)}
+.city time{font:300 clamp(23px,min(6.6vw,5vh),48px)/1.25 "Segoe UI Light","Helvetica Neue",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.035em;color:#9fafc1}
+.city small{font-size:14px;color:var(--soft);min-height:1.5em;letter-spacing:.12em}
+button{font:inherit;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:8px;min-height:44px;min-width:44px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px}
+button:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+button[aria-pressed=true]{background:#182936;color:#acd7ec;border-color:#46667b}
+@media(hover:hover){button:hover{background:#16222d;border-color:var(--ice)}}
+#bar{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));justify-self:center;display:flex;gap:8px;opacity:0;pointer-events:none;transition:opacity 150ms ease-in}
+.awake #bar{opacity:1;pointer-events:auto;transition:opacity var(--fade) ease-out}
+#bar button{font-size:14px;flex-direction:column;gap:2px;padding:4px 12px}
+#options{max-width:800px;margin:auto;padding:32px max(20px,env(safe-area-inset-left),env(safe-area-inset-right)) 64px}
+h1{font-size:24px;font-weight:500;margin:0}
+h2,p{font-size:16px;color:var(--soft);font-weight:400;margin:24px 0 12px}
+#slots button{background-color:var(--panel)}
+#slots button[aria-pressed=true]{border-color:var(--ice)}
+.group{--cols:5;--gap:8px;border-top:1px solid var(--line);padding-top:12px}
+#notice{color:var(--gold);text-align:center}
+body.black{cursor:none}
+@media(max-width:600px){#mainTime{width:92%}.group{--cols:3}.city header{--gap:4px}#slots{--gap:8px}#bar button{padding-inline:8px}}
+@media(max-height:540px) and (orientation:landscape){
+#standby{padding:12px max(76px,env(safe-area-inset-right),env(safe-area-inset-left))}
+#bar{right:max(8px,env(safe-area-inset-right));bottom:50%;transform:translateY(50%);flex-direction:column}
+#face{gap:4vh;width:min(100%,130vh)}#mainTime{width:68%}
+#world{margin:0}.city{--gap:4px}.city small{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){#bar,.awake #bar{transition:none}}
+</style>
+<body>
+<main id="standby">
+<section id="face" aria-label="世界钟">
+<svg id="mainTime" role="img" viewBox="0 0 352 112" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+<path transform="translate(4 4)"/><path transform="translate(84 4)"/>
+<g fill="#8397ad" stroke="none"><circle cx="176" cy="36" r="4.5"/><circle cx="176" cy="76" r="4.5"/></g>
+<path transform="translate(208 4)"/><path transform="translate(288 4)"/>
+</svg>
+<div id="date" class="row nowrap"><span></span><i></i><span></span></div>
+<div id="world" class="grid"></div>
+</section>
+<nav id="bar" aria-label="待机工具">
+<button id="choose" aria-label="城市设置">城市</button>
+<button id="dim" aria-label="调节界面亮度">亮度</button>
+<button id="full" aria-label="进入全屏">全屏</button>
+<button id="off" aria-label="进入纯黑，点击或按键恢复">纯黑</button>
+</nav>
+</main>
+<main id="options" hidden>
+<header class="row"><h1 class="fill">城市设置</h1><button id="back">返回时钟</button></header>
+<p>先选显示位置，再选城市。选择已有城市可交换位置。</p>
+<div class="grid" id="slots"></div>
+<p id="status" role="status"></p>
+<div id="catalog"></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const glyphs=[
+'M0 31C0 -10 60 -10 60 31V73C60 114 0 114 0 73Z',
+'M8 22L34 1V104',
+'M1 27C4 -10 59 -9 59 26Q59 39 45 53L0 101V104H60',
+'M3 2H56L24 46H31C72 46 69 104 30 104Q8 104 1 84',
+'M47 104V1H44L0 73V76H60',
+'M56 2H7L3 50C20 32 59 36 59 71C59 109 12 114 1 87',
+'M54 13C40 -8 0 -7 0 44V74A30 30 0 1 0 0 73',
+'M0 2H60L19 104',
+'M30 48C-6 48 -6 0 30 0S66 48 30 48C-10 48 -10 104 30 104S70 48 30 48',
+'M6 91C20 112 60 111 60 60V30A30 30 0 1 0 60 31'
+];
+const groups={
+亚洲:'北京/Shanghai 上海/Shanghai 香港/Hong_Kong 台北/Taipei 东京/Tokyo 首尔/Seoul 新加坡/Singapore 曼谷/Bangkok 迪拜/Dubai 新德里/Kolkata 雅加达/Jakarta 吉隆坡/Kuala_Lumpur',
+欧洲:'伦敦/London 巴黎/Paris 柏林/Berlin 罗马/Rome 马德里/Madrid 莫斯科/Moscow 伊斯坦布尔/Istanbul',
+北美洲:'纽约/New_York 洛杉矶/Los_Angeles 多伦多/Toronto 温哥华/Vancouver 芝加哥/Chicago 墨西哥城/Mexico_City',
+南美洲:'圣保罗/Sao_Paulo 利马/Lima 圣地亚哥/Santiago 波哥大/Bogota',
+非洲:'开普敦/Johannesburg 开罗/Cairo 内罗毕/Nairobi 拉各斯/Lagos',
+大洋洲:'悉尼/Australia/Sydney 墨尔本/Australia/Melbourne 奥克兰/Pacific/Auckland 珀斯/Australia/Perth'
+};
+const cities={},regions=['Asia','Europe','America','America','Africa',''];
+Object.values(groups).forEach((list,i)=>list.split(' ').forEach(pair=>{
+ const [name,...path]=pair.split('/');
+ cities[name]=[regions[i],...path].filter(Boolean).join('/');
+}));
+let selected=['伦敦','纽约','东京'],level=0,slot=0,settings=false,black=false,tick,hideTimer;
+const levels=[1,.78,.55,.35], key='night-clock-v1';
+try{
+ const data=JSON.parse(localStorage.getItem(key));
+ if(data?.selected?.length===3&&new Set(data.selected).size===3&&data.selected.every(n=>Object.hasOwn(cities,n)))selected=data.selected;
+ if(Number.isInteger(data?.level)&&levels[data.level])level=data.level;
+}catch{}
+function save(){
+ try{localStorage.setItem(key,JSON.stringify({selected,level}));return true}catch{return false}
+}
+const icons={
+ sun:'<circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.2 2.2m11.2 11.2 2.2 2.2M4.2 19.8l2.2-2.2M17.6 6.4l2.2-2.2"/>',
+ moon:'<path d="M20.9 14.8A9.2 9.2 0 0 1 9.2 3.1a9.25 9.25 0 1 0 11.7 11.7Z"/><path d="M17 3v5m-2.5-2.5h5"/>',
+ choose:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+ full:'<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
+ off:'<path d="M12 2v9M6 5a9 9 0 1 0 12 0"/>'
+};
+function icon(type){return '<svg aria-hidden="true" class="icon '+type+'" viewBox="0 0 24 24">'+icons[type]+'</svg>'}
+const clocks=selected.map(()=>{
+ const node=document.createElement('section');
+ node.className='city cell';
+ node.innerHTML='<header class="row"></header><time class="nowrap"></time><small></small>';
+ $('world').append(node);return node;
+});
+const fmt=new Map(),pad=n=>String(n).padStart(2,'0');
+function localParts(date,zone){
+ if(!fmt.has(zone))fmt.set(zone,new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}));
+ return Object.fromEntries(fmt.get(zone).formatToParts(date).map(x=>[x.type,x.value]));
+}
+function draw(d){
+ const digits=pad(d.getHours())+pad(d.getMinutes());
+ document.querySelectorAll('#mainTime path').forEach((el,i)=>el.setAttribute('d',glyphs[digits[i]]));
+ $('mainTime').setAttribute('aria-label','本地时间 '+digits.slice(0,2)+':'+digits.slice(2));
+ $('date').firstElementChild.textContent=(d.getMonth()+1)+'月'+d.getDate()+'日';
+ $('date').lastElementChild.textContent='星期'+'日一二三四五六'[d.getDay()];
+ const today=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());
+ selected.forEach((name,i)=>{
+  const {year,month,day,hour,minute}=localParts(d,cities[name]);
+  const delta=(Date.UTC(year,month-1,day)-today)/86400000;
+  const light=hour>=6&&hour<18;
+  const [title,time,hint]=clocks[i].children;
+  title.innerHTML=icon(light?'sun':'moon')+'<span>'+name+'</span>';
+  title.setAttribute('aria-label',name+(light?' 白天':' 夜间'));
+  time.textContent=hour+':'+minute;
+  hint.textContent=['前天','昨天','今天','明天','后天'][delta+2];
+ });
+ const [x,y]=[[0,0],[4,-3],[-3,-4],[-4,3],[3,4]][Math.floor(+d/300000)%5];
+ $('face').style.transform='translate('+x+'px,'+y+'px)';
+}
+// 每次重新计算下一分钟边界，休眠后直接读取系统时间。
+function sync(){
+ clearTimeout(tick);
+ if(document.hidden||black||settings)return;
+ draw(new Date());
+ tick=setTimeout(sync,60000-Date.now()%60000+12);
+}
+function quiet(){
+ clearTimeout(hideTimer);
+ $('standby').classList.remove('awake');
+ if($('bar').contains(document.activeElement))document.activeElement.blur();
+}
+function wake(){
+ if(settings||black||document.hidden)return;
+ $('standby').classList.add('awake');
+ clearTimeout(hideTimer);
+ hideTimer=setTimeout(quiet,4000);
+}
+function blackout(value){
+ black=value;quiet();document.body.classList.toggle('black',value);
+ $('standby').hidden=value;sync();
+}
+document.addEventListener('visibilitychange',()=>{quiet();sync()});
+window.addEventListener('pagehide',()=>{quiet();clearTimeout(tick)});
+window.addEventListener('pageshow',sync);
+function brightness(){
+ $('face').style.opacity=levels[level];
+ $('dim').setAttribute('aria-label','调节亮度，当前'+Math.round(levels[level]*100)+'%');
+}
+for(const id of ['choose','dim','full','off'])$(id).insertAdjacentHTML('afterbegin',icon(id==='dim'?'sun':id));
+$('dim').onclick=()=>{level=(level+1)%levels.length;brightness();save()};
+$('off').onclick=()=>blackout(true);
+$('full').onclick=async()=>{
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  else await document.documentElement.requestFullscreen();
+ }catch{
+  $('full').lastChild.textContent='不可用';
+  $('full').setAttribute('aria-label','当前浏览器不允许全屏');
+ }
+};
+document.addEventListener('fullscreenchange',()=>{
+ const full=!!document.fullscreenElement;
+ $('full').lastChild.textContent=full?'退出':'全屏';
+ $('full').setAttribute('aria-label',full?'退出全屏':'进入全屏');
+ sync();
+});
+function addButton(parent,label,action){
+ const b=document.createElement('button');b.textContent=label;b.onclick=action;parent.append(b);return b;
+}
+function refresh(saved=true){
+ Array.from($('slots').children).forEach((b,i)=>{
+  b.textContent=selected[i];b.setAttribute('aria-label','位置'+(i+1)+'，'+selected[i]);
+  b.setAttribute('aria-pressed',slot===i);
+ });
+ document.querySelectorAll('#catalog button').forEach(b=>{
+  const index=selected.indexOf(b.dataset.name);
+  b.setAttribute('aria-pressed',index>=0);
+  b.textContent=(index>=0?'✓ ':'')+b.dataset.name;
+ });
+ $('status').textContent='位置 '+(slot+1)+' · '+selected[slot]+(saved?'':'（仅本次有效）');
+}
+selected.forEach((n,i)=>addButton($('slots'),n,()=>{slot=i;refresh()}));
+Object.entries(groups).forEach(([region,list])=>{
+ const h=document.createElement('h2'),grid=document.createElement('div');
+ h.textContent=region;grid.className='group grid';$('catalog').append(h,grid);
+ list.split(' ').forEach(pair=>{
+  const n=pair.split('/')[0];
+  const b=addButton(grid,n,()=>{
+   const prev=selected.indexOf(n);
+   if(prev>=0)selected[prev]=selected[slot];
+   selected[slot]=n;refresh(save());
+  });b.dataset.name=n;
+ });
+});
+function route(open,write=true){
+ settings=open;black=false;document.body.classList.remove('black');quiet();
+ $('standby').hidden=open;$('options').hidden=!open;
+ if(write)try{history.replaceState(null,'',open?'#settings':'#clock')}catch{}
+ window.scrollTo(0,0);
+ if(open){refresh();$('back').focus({preventScroll:true})}
+ else if(write){wake();$('choose').focus({preventScroll:true})}
+ sync();
+}
+$('choose').onclick=()=>route(true);
+$('back').onclick=()=>route(false);
+window.addEventListener('hashchange',()=>route(location.hash==='#settings',false));
+document.addEventListener('pointermove',wake,{passive:true});
+document.addEventListener('pointerdown',wake,{passive:true});
+$('bar').addEventListener('focusin',wake);
+document.addEventListener('click',e=>{
+ if(black){e.stopImmediatePropagation();e.preventDefault();blackout(false)}
+ else wake();
+},true);
+document.addEventListener('keydown',e=>{
+ if(black){e.preventDefault();if(!e.repeat)blackout(false);return}
+ if(settings){if(e.key==='Escape')route(false);return}
+ wake();
+ if(e.key==='Escape')quiet();
+});
+brightness();route(location.hash==='#settings',false);
+</script>
+</body>
+</html>

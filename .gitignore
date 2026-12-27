@@ -1,0 +1,8 @@
+/dist/
+/node_modules/
+/debug.log
+*.scr
+*.exe
+*.pdb
+.vs/
+Thumbs.db
